@@ -537,13 +537,13 @@ class RecoveryTests(unittest.TestCase):
 
     def test_apple_event_has_internal_and_external_timeout(self):
         def timeout(*args, **kwargs):
-            self.assertEqual(kwargs['timeout'], 8)
+            self.assertEqual(kwargs['timeout'], 30)
             raise subprocess.TimeoutExpired('osascript', 8)
         chrome = Chrome(self.settings, self.state, execute=timeout)
         with self.assertRaises(Hold) as context:
             chrome.inventory()
         self.assertEqual(context.exception.code, 'APPLE_EVENT_TIMEOUT')
-        self.assertIn('with timeout of 5 seconds', (ROOT / 'chrome.applescript').read_text())
+        self.assertIn('with timeout of 15 seconds', (ROOT / 'chrome.applescript').read_text())
 
     def test_source_contains_no_focus_or_native_keyboard_commands(self):
         import re

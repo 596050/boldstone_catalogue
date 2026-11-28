@@ -232,6 +232,11 @@ an exact pending URL for recovery. Runtime publishing does not activate an app,
 change the user's active tab, use the system clipboard or open a file picker.
 A user switching between other windows is allowed; using the reserved tab holds
 that delivery. Stable window and tab IDs avoid index shifts during tab changes.
+Native Apple events have a 15-second deadline and their supervising process has
+a 30-second deadline to allow for slow startup under memory pressure. Timeouts
+retain the current draft or submission intent; they never repeat a Post action.
+Google readback accepts its configured same-profile post-submission redirect
+before inspecting the independently loaded saved record.
 
 ## Prepare drafts without publishing
 

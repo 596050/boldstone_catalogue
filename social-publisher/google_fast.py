@@ -1,7 +1,7 @@
 """Google preparation with one native audit call; Post uses the standard bridge."""
 import json,os,subprocess,tempfile
 from urllib.parse import urlparse
-from chrome import Chrome,READONLY
+from chrome import Chrome,READONLY,APPLE_EVENT_TIMEOUT_SECONDS
 from common import ROOT,Hold,canonical,utc
 
 PREPARATION={'claim','begin_job','navigate','set_text','set_checked','click','upload_begin','upload_chunk',
@@ -35,7 +35,7 @@ class GoogleFastChrome(Chrome):
                 stream.write(self.driver+'('+canonical({'expectedURL':binding['url'],'owner':binding['owner'],**request})+')')
             try:
                 process=self.execute(['/usr/bin/osascript',str(ROOT/'google-fast.applescript'),str(binding['window_id']),
-                                      str(binding['tab_id']),binding['url'],path],capture_output=True,text=True,timeout=8,check=False)
+                                      str(binding['tab_id']),binding['url'],path],capture_output=True,text=True,timeout=APPLE_EVENT_TIMEOUT_SECONDS,check=False)
             except subprocess.TimeoutExpired:
                 raise Hold('APPLE_EVENT_TIMEOUT','The background preparation operation timed out',retryable=True)
             if process.returncode:

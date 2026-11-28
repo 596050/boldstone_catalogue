@@ -145,11 +145,39 @@ class GoogleNativeChecks(unittest.TestCase):
         navigations=[]
         def navigate(*args,**kwargs):
             navigations.append(args);raise RuntimeError('refresh reached')
-        chrome=SimpleNamespace(call=lambda *args:{},navigate=navigate,bound=lambda *args:({'url':context['inventory_url']},{}))
+        chrome=SimpleNamespace(call=lambda *args:{},navigate=navigate,bound=lambda *args:({'url':context['inventory_url']},{}),sync_after_submit=lambda *args:None)
         settings=SimpleNamespace(profile=lambda name:{},workflow=lambda profile:{},check_url=lambda *args:None)
         adapter=GoogleBusinessProfile(SimpleNamespace(chrome=chrome,directory=Path('.'),context=lambda job:context,settings=settings))
         with self.assertRaisesRegex(RuntimeError,'refresh reached'):adapter.verify({'id':'one'})
         self.assertEqual(navigations[0][1],context['inventory_url'])
+
+    def test_verification_reads_a_google_redirect_only_after_validating_its_route(self):
+        context={**self.context,'profile_id':'fixture','id':'one',
+                 'compose_url':'https://www.google.com/local/business/123/promote/updates/add',
+                 'inventory_url':'https://www.google.com/local/business/123/promote/updates'}
+        events=[]
+        def synchronize(name):
+            events.append(('synchronized',name))
+        def inspect(name,request):
+            if not events:raise Hold('TAB_NAVIGATED_EXTERNALLY')
+            events.append(('inspected',name));return {}
+        def navigate(*args,**kwargs):raise RuntimeError('independent inventory reached')
+        chrome=SimpleNamespace(sync_after_submit=synchronize,call=inspect,navigate=navigate)
+        settings=SimpleNamespace(profile=lambda name:{},workflow=lambda profile:{},check_url=lambda *args:None)
+        adapter=GoogleBusinessProfile(SimpleNamespace(chrome=chrome,directory=Path('.'),context=lambda job:context,settings=settings))
+        with self.assertRaisesRegex(RuntimeError,'independent inventory reached'):adapter.verify({'id':'one'})
+        self.assertEqual(events,[('synchronized','fixture'),('inspected','fixture')])
+
+    def test_verification_does_not_inspect_an_unapproved_redirect(self):
+        context={**self.context,'profile_id':'fixture','id':'one'}
+        inspected=[]
+        def synchronize(name):raise Hold('TAB_NAVIGATED_EXTERNALLY')
+        chrome=SimpleNamespace(sync_after_submit=synchronize,call=lambda *args:inspected.append(args))
+        settings=SimpleNamespace(profile=lambda name:{},workflow=lambda profile:{})
+        adapter=GoogleBusinessProfile(SimpleNamespace(chrome=chrome,directory=Path('.'),context=lambda job:context,settings=settings))
+        with self.assertRaises(Hold) as caught:adapter.verify({'id':'one'})
+        self.assertEqual(caught.exception.code,'TAB_NAVIGATED_EXTERNALLY')
+        self.assertEqual(inspected,[])
 
     def test_old_rejection_evidence_cannot_correct_a_form_without_a_live_error(self):
         context={**self.context,'profile_id':'fixture','profile_hash':'hash','platform':'google_business_profile',

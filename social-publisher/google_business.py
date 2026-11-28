@@ -312,6 +312,10 @@ class GoogleBusinessProfile:
         c = rejected_revision_context(self.workflow.context(job),self.directory)
         profile = self.workflow.settings.profile(c['profile_id'])
         recipe = self.workflow.settings.workflow(profile)
+        # Google can redirect a successful submission from the create form to
+        # this same location's inventory. Accept only the configured post-submit
+        # routes before reading it; an unrelated navigation remains protected.
+        self.chrome.sync_after_submit(c['profile_id'])
         retained=self.chrome.call(c['profile_id'],{'op':'snapshot','fullDocument':True})
         if link_validation_rejection(retained,c):
             rejected_path=self.directory/'evidence'/(job['id']+'-google-link-rejection.json')

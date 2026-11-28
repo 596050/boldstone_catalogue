@@ -40,7 +40,7 @@ on run argv
     set wantedTab to (item 2 of argv) as integer
     set expectedURL to item 3 of argv
     set payloadArgument to item 4 of argv
-    with timeout of 5 seconds
+    with timeout of 15 seconds
         set beforeStamp to my targetStamp(wantedWindow, wantedTab, windowKey)
         if (beforeStamp's objectForKey:"tab_url") as text is not expectedURL then error "TAB_NAVIGATED_EXTERNALLY"
         if ((beforeStamp's objectForKey:"frontmost") as text) is "com.google.Chrome" and ((beforeStamp's objectForKey:"front_window_id") as integer) is wantedWindow then

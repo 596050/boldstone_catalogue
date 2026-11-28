@@ -13,6 +13,7 @@ from settings import Settings
 
 READONLY = {'probe', 'snapshot', 'exists', 'assert', 'discover', 'readback', 'upload_status', 'clean_state', 'source_grid', 'source_modal','source_facebook_photo','find_threads_post'}
 VERIFICATION = 'verification'
+APPLE_EVENT_TIMEOUT_SECONDS = 30
 
 
 class Chrome:
@@ -29,7 +30,7 @@ class Chrome:
     def apple(self, args):
         try:
             p = self.execute(['/usr/bin/osascript', str(ROOT / 'chrome.applescript')] + [str(a) for a in args],
-                             capture_output=True, text=True, timeout=8, check=False)
+                             capture_output=True, text=True, timeout=APPLE_EVENT_TIMEOUT_SECONDS, check=False)
         except subprocess.TimeoutExpired:
             raise Hold('APPLE_EVENT_TIMEOUT', 'The background operation timed out', retryable=True)
         if p.returncode:

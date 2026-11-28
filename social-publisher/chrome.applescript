@@ -70,7 +70,7 @@ end tabState
 on run argv
     if (count of argv) is 0 then error "Expected inventory, tab-state, inspect or execute"
     set operationName to item 1 of argv
-    with timeout of 5 seconds
+    with timeout of 15 seconds
         if operationName is "inventory" then return my inventory()
         if operationName is "tab-state" then
             if (count of argv) is not 3 then error "Expected tab-state, window ID and tab ID"
