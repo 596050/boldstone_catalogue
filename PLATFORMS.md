@@ -79,6 +79,15 @@ Artfinder
 LinkedIn
 Yahoo
 
+**Blogging**
+Facebook
+Threads
+Instagram
+X
+Google Profile
+LinkedIn
+Archilovers
+
 |  |  |
 |---|---|
 | Pinterest (https://business.pinterest.com/en-gb/how-to-make-pins/) | Sculpture photographs linking directly to product pages. |
