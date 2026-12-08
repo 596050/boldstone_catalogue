@@ -1,5 +1,14 @@
 Use the script to post another set to all platforms and include posts on Google Business Profile as well as Instagram, Facebook, LinkedIn and Google Posts on Boldstone Google Business Profile.
 
+
+• Submit your site to Brave (Claude uses its index)
+• Bing Webmaster + IndexNow
+• Reddit marketing (every AI scrapes it)
+• Yahoo Scout
+• AEO articles
+• Backlinks
+
+
 **Added:**
 Apple Business
 Google Business Profile
@@ -86,6 +95,7 @@ Instagram
 X
 Google Profile
 LinkedIn
+Snapchat
 Archilovers
 
 |  |  |
