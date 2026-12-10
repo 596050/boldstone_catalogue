@@ -17,19 +17,31 @@ APPLE_EVENT_TIMEOUT_SECONDS = 30
 
 
 class Chrome:
-    def __init__(self, settings, directory, execute=subprocess.run):
+    def __init__(self, settings, directory, execute=subprocess.run, *, chrome_pid=None):
         self.settings = settings
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.bindings_path = self.directory / 'bindings.json'
         self.bindings = read_json(self.bindings_path) if self.bindings_path.exists() else {}
         self.execute = execute
+        self.chrome_pid = chrome_pid
         self.driver = (ROOT / 'dom-driver.js').read_text(encoding='utf-8')
         self.upload_client = None
 
+    def script_command(self, script, args):
+        arguments = [str(arg) for arg in args]
+        if self.chrome_pid is None:
+            return ['/usr/bin/osascript', str(ROOT / script), *arguments]
+        if not isinstance(self.chrome_pid, int) or self.chrome_pid <= 0:
+            raise Hold('INVALID_CHROME_PID')
+        if script == 'google-fast.applescript':
+            arguments.insert(0, 'fast')
+        return ['/usr/bin/osascript', '-l', 'JavaScript', str(ROOT / 'chrome-by-pid.js'),
+                str(self.chrome_pid), *arguments]
+
     def apple(self, args):
         try:
-            p = self.execute(['/usr/bin/osascript', str(ROOT / 'chrome.applescript')] + [str(a) for a in args],
+            p = self.execute(self.script_command('chrome.applescript', args),
                              capture_output=True, text=True, timeout=APPLE_EVENT_TIMEOUT_SECONDS, check=False)
         except subprocess.TimeoutExpired:
             raise Hold('APPLE_EVENT_TIMEOUT', 'The background operation timed out', retryable=True)
@@ -120,10 +132,49 @@ class Chrome:
         binding.update(profile_hash=self.profile_hash(name), step=0)
         self.save_bindings()
 
-    def bind(self, name, window_id, tab_id):
+    def replace_closed_tab(self, name, reservation):
+        """Replace a missing binding with an unused blank from a reservation receipt."""
+        previous = self.bindings.get(name)
+        if previous is None:
+            raise Hold('RESERVED_TAB_NOT_BOUND')
+        inventory = self.inventory()
+        if not inventory['chrome_running'] or not inventory['windows']:
+            raise Hold('CHROME_NOT_RUNNING')
+        if any(tab['tab_id'] == previous['tab_id']
+               for window in inventory['windows'] for tab in window['tabs']):
+            raise Hold('RESERVED_TAB_STILL_OPEN')
+        if name != VERIFICATION and (previous.get('dirty') or previous.get('step') or previous.get('pending_url')):
+            raise Hold('DRAFT_NEEDS_INSPECTION', 'The closed composer had unfinished work')
+        if not isinstance(reservation, dict) or reservation.get('state') != 'RESERVED':
+            raise Hold('TAB_RESERVATION_INCOMPLETE')
+        candidates = reservation.get('created_tabs')
+        if not isinstance(candidates, list):
+            raise Hold('INVALID_TAB_RESERVATION')
+        used = {binding['tab_id'] for binding in self.bindings.values()}
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                raise Hold('INVALID_TAB_RESERVATION')
+            if candidate.get('url') != 'about:blank' or candidate.get('target_remained_background') is not True:
+                continue
+            try:
+                window_id, tab_id = int(candidate['window_id']), int(candidate['tab_id'])
+            except (KeyError, TypeError, ValueError):
+                raise Hold('INVALID_TAB_RESERVATION')
+            if tab_id in used:
+                continue
+            try:
+                return self.bind(name, window_id, tab_id, reserved_blank=True)
+            except Hold as error:
+                if error.code not in {'RESERVED_TAB_MISSING', 'RESERVED_BLANK_UNAVAILABLE', 'NORMAL_PROFILE_REQUIRED'}:
+                    raise
+        raise Hold('NO_RESERVED_BLANK_AVAILABLE')
+
+    def bind(self, name, window_id, tab_id, *, reserved_blank=False):
         p = self.profile(name)
         inventory = self.state_for({'window_id': int(window_id), 'tab_id': int(tab_id)})
         w, tab = self.find(inventory, window_id, tab_id)
+        if reserved_blank and (tab['url'] != 'about:blank' or w['active_tab_id'] == int(tab_id)):
+            raise Hold('RESERVED_BLANK_UNAVAILABLE')
         Settings.check_url(p, tab['url'], allow_blank=True)
         if any(v['tab_id'] == int(tab_id) and k != name for k, v in self.bindings.items()):
             raise Hold('TAB_ALREADY_BOUND', 'Each platform profile gets its own reserved tab')

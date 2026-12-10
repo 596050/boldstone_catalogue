@@ -371,12 +371,25 @@ authenticated connection succeeds. This follows Chrome's
 
 Chrome’s AppleScript `make new tab` selects the new tab. Opening a new window also
 shows it. To preserve the user’s focus, this runner **never creates tabs or
-windows**. Set aside four normal Chrome tabs once, in the existing signed-in
-browser profile. Open the two Meta composer URLs and the LinkedIn composer URL
-from `profiles.json`, plus an `about:blank` tab for shared verification. Return
-to your own tab before binding the reserved tabs.
+windows**. In the existing signed-in browser profile, set aside one normal Chrome
+tab per publishing profile and one `about:blank` tab for shared verification.
+Open each profile's `compose_url` from `profiles.json` in its own tab. Return to
+your own tab before binding the reserved tabs.
 They can live in a separate existing Chrome window. No window needs to be
 frontmost for posting.
+
+When several Chrome processes are running, pass the signed-in browser's process
+ID before the command, for example `publisher.py --chrome-pid PID doctor --probe`.
+If a verification tab or an idle composer closes, use a receipt from
+`reserve-background-tabs.applescript` to bind an unused, unselected blank tab.
+
+```sh
+/usr/bin/python3 publisher.py replace-closed-tab --profile verification --tabs reservation.json
+```
+
+The replacement keeps existing outbox entries and publication receipts. A
+composer with unfinished work requires inspection. The publisher checks that
+the verification tab is available again after the photo and caption are ready.
 
 `doctor --probe` lists social tab IDs and their window IDs. Bind only the tabs
 that were deliberately set aside, using the current IDs from that output:
@@ -384,6 +397,7 @@ that were deliberately set aside, using the current IDs from that output:
 ```sh
 /usr/bin/python3 publisher.py bind --profile boldstone_facebook --window WINDOW_ID --tab FACEBOOK_TAB_ID
 /usr/bin/python3 publisher.py bind --profile boldstone_instagram --window WINDOW_ID --tab INSTAGRAM_TAB_ID
+/usr/bin/python3 publisher.py bind --profile boldstone_threads --window WINDOW_ID --tab THREADS_TAB_ID
 /usr/bin/python3 publisher.py bind --profile sally_linkedin --window WINDOW_ID --tab LINKEDIN_TAB_ID
 /usr/bin/python3 publisher.py bind --profile boldstone_google_business_profile --window WINDOW_ID --tab GOOGLE_TAB_ID
 /usr/bin/python3 publisher.py bind --profile verification --window WINDOW_ID --tab VERIFICATION_TAB_ID

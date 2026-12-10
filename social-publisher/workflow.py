@@ -103,7 +103,9 @@ class Workflow:
     def photo_alt(self, profile_id, step):
         if not self.chrome.call(profile_id, {'op': 'exists', 'locator': step['panel']})['exists']:
             self.chrome.call(profile_id, {'op': 'click', 'locator': step['open']})
+            self.wait(profile_id, step['panel'])
         if not self.chrome.call(profile_id, {'op': 'exists', 'locator': step['field']})['exists']:
+            self.wait(profile_id, step['tab'])
             self.chrome.call(profile_id, {'op': 'click', 'locator': step['tab']})
         self.wait(profile_id, step['field'])
         check = {'locator': step['field'], 'text': step['value']}
@@ -202,11 +204,15 @@ class Workflow:
             self.wait(profile_id, step['panel'])
         self.chrome.call(profile_id, {'op':'click','locator':step['tab']})
         if not self.chrome.call(profile_id, {'op':'exists','locator':step['heading']})['exists']:
-            self.chrome.call(profile_id, {'op':'click_photo_point','locator':step['photo'],'target':step['point_target'],'x':.5,'y':.5,'checks':[{'locator':step['tab']}]})
-            self.wait(profile_id, search)
-            self.chrome.call(profile_id, {'op':'set_text','locator':search,'value':context['product_tag']['name'],'focus':True,'typeahead':True})
-            self.wait(profile_id, step['choice'])
-            self.chrome.call(profile_id, {'op':'click','locator':step['choice'],'method':'mouse'})
+            tag = context['product_tag']
+            # Some Meta pickers render the exact title and price on separate lines.
+            choices = [*step['choice'], {'selector': '[role=option]', 'text': tag['name'] + ' ' + tag['price_text']}]
+            if not self.chrome.call(profile_id, {'op': 'exists', 'locator': choices})['exists']:
+                self.chrome.call(profile_id, {'op':'click_photo_point','locator':step['photo'],'target':step['point_target'],'x':.5,'y':.5,'checks':[{'locator':step['tab']}]})
+                self.wait(profile_id, search)
+                self.chrome.call(profile_id, {'op':'set_text','locator':search,'value':tag['name'],'focus':True,'typeahead':True})
+                self.wait(profile_id, choices)
+            self.chrome.call(profile_id, {'op':'click','locator':choices,'method':'mouse'})
             self.wait(profile_id, step['heading'])
         self.chrome.call(profile_id, {'op':'click','locator':step['save']})
         self.wait_absent(profile_id, step['panel'])
@@ -362,6 +368,9 @@ class Workflow:
             atomic_json(self.directory/'evidence'/(job['id']+'-google-'+kind+'.json'),
                         {'utc':utc(),'job_id':job['id'],'profile_hash':c['profile_hash'],
                          'media_sha256':c['media_sha256'],kind:photos[0]})
+        # Preparing media can take long enough for the verification tab to close.
+        # Check again before Engine records a publication intent.
+        self.chrome.bound(VERIFICATION, mutation=True)
         return ready
 
     def close(self):

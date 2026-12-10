@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -56,6 +57,21 @@ class FakePlatform:
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_verifier_closing_during_preparation_preserves_the_unsent_job(self):
+        chrome = Mock()
+        # The upload and editing steps already completed in a retained composer.
+        recipe = self.settings.workflow(self.settings.profile('boldstone_instagram'))
+        chrome.begin.return_value = {'step': len(recipe['prepare'])}
+        chrome.call.return_value = {'ok': True, 'checks': []}
+        chrome.bound.side_effect = [({}, {}), Hold('RESERVED_TAB_MISSING')]
+        with Store(self.state) as store:
+            store.enqueue(self.jobs)
+            job = store.get(self.jobs[0]['id'])
+            Engine(store, Workflow(self.settings, chrome, self.state), self.settings.policy).one(job)
+            self.assertEqual(store.get(job['id'])['state'], 'BLOCKED')
+            self.assertFalse(store.has_intent(job['id']))
+        self.assertEqual([call.args[1]['op'] for call in chrome.call.call_args_list], ['ready'])
+
     def test_meta_replaced_option_is_read_back_without_a_second_click(self):
         class DelayedOption:
             clicks = 0
@@ -464,7 +480,7 @@ class RecoveryTests(unittest.TestCase):
                 self.value=value;self.panel=False;self.field=False;self.clicks=[];self.writes=0
             def call(self, profile, request):
                 op=request['op'];locator=request.get('locator')
-                if op=='exists':return {'exists':self.panel if locator==['panel'] else self.field}
+                if op=='exists':return {'exists':self.panel if locator in (['panel'], ['tab']) else self.field}
                 if op=='click':
                     self.clicks.append(locator)
                     if locator==['open']:self.panel=True

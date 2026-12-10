@@ -34,8 +34,9 @@ class GoogleFastChrome(Chrome):
             with os.fdopen(fd,'w',encoding='utf-8') as stream:
                 stream.write(self.driver+'('+canonical({'expectedURL':binding['url'],'owner':binding['owner'],**request})+')')
             try:
-                process=self.execute(['/usr/bin/osascript',str(ROOT/'google-fast.applescript'),str(binding['window_id']),
-                                      str(binding['tab_id']),binding['url'],path],capture_output=True,text=True,timeout=APPLE_EVENT_TIMEOUT_SECONDS,check=False)
+                command = self.script_command('google-fast.applescript', [binding['window_id'], binding['tab_id'],
+                                                                        binding['url'], path])
+                process=self.execute(command,capture_output=True,text=True,timeout=APPLE_EVENT_TIMEOUT_SECONDS,check=False)
             except subprocess.TimeoutExpired:
                 raise Hold('APPLE_EVENT_TIMEOUT','The background preparation operation timed out',retryable=True)
             if process.returncode:

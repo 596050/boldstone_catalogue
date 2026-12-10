@@ -58,8 +58,10 @@ on tabState(wantedWindow, wantedTab)
             set browserWindow to window id (windowID as integer)
             set tabRows to current application's NSMutableArray's array()
             if ((id of browserWindow) as integer) is wantedWindow then
-                set browserTab to tab id wantedTab of browserWindow
-                tabRows's addObject:(my jsonObject({"tab_id", "url", "loading"}, {(id of browserTab), (URL of browserTab), (loading of browserTab)}))
+                if exists (tab id wantedTab of browserWindow) then
+                    set browserTab to tab id wantedTab of browserWindow
+                    tabRows's addObject:(my jsonObject({"tab_id", "url", "loading"}, {(id of browserTab), (URL of browserTab), (loading of browserTab)}))
+                end if
             end if
             windowRows's addObject:(my jsonObject({"window_id", "active_tab_id", "mode", "tabs"}, {(id of browserWindow), (id of active tab of browserWindow), (mode of browserWindow), tabRows}))
         end repeat

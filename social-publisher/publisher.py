@@ -10,6 +10,7 @@ import shutil
 import sqlite3
 import sys
 import time
+from functools import partial
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -150,6 +151,7 @@ def parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--state', type=Path, default=ROOT / 'state', help='Keep this directory, including its intent ledger, through recovery')
     p.add_argument('--config', type=Path, default=ROOT / 'profiles.json')
+    p.add_argument('--chrome-pid', type=int, help='Use a specific running Chrome process when several instances are open')
     sub = p.add_subparsers(dest='command', required=True)
     d = sub.add_parser('doctor', help='Read-only account/browser/transport check; never creates or navigates tabs')
     d.add_argument('--probe', action='store_true')
@@ -157,6 +159,9 @@ def parser():
     b.add_argument('--profile', required=True)
     b.add_argument('--window', type=int, required=True)
     b.add_argument('--tab', type=int, required=True)
+    replacement = sub.add_parser('replace-closed-tab', help='Bind an unused background tab from a completed reservation')
+    replacement.add_argument('--profile', required=True)
+    replacement.add_argument('--tabs', type=Path, required=True, help='Receipt from reserve-background-tabs.applescript')
     i = sub.add_parser('inspect', help='Capture the public DOM of a reserved platform tab for workflow calibration')
     i.add_argument('--profile', required=True)
     for name in ['validate', 'enqueue']:
@@ -226,7 +231,7 @@ def main(argv=None):
             while True:
                 time.sleep(1)
     settings = Settings(args.config)
-    chrome = Chrome(settings, directory)
+    chrome = Chrome(settings, directory, chrome_pid=args.chrome_pid)
     if args.command == 'validate':
         jobs = settings.jobs(args.manifest)
         return {'valid': True, 'deliveries': len(jobs), 'publish_clicks': 0}, 0
@@ -236,7 +241,7 @@ def main(argv=None):
         count = 0
         while True:
             settings = Settings(args.config)
-            chrome = Chrome(settings, directory)
+            chrome = Chrome(settings, directory, chrome_pid=args.chrome_pid)
             with Store(directory) as store:
                 report = Engine(store, Workflow(settings, chrome, directory), settings.policy).run()
                 report_html(directory, report)
@@ -249,15 +254,18 @@ def main(argv=None):
     with Store(directory) as store:
         workflow = Workflow(settings, chrome, directory)
         if args.command == 'prepare' or (args.command == 'run' and args.prepare_only):
-            from preparation import prepare_manifest
+            from preparation import PreparationOnlyChrome, prepare_manifest
             result=prepare_manifest(settings,store,directory,args.manifest,args.tabs,
-                                    profile=getattr(args,'profile',None),post_key=getattr(args,'post_key',None))
+                                    profile=getattr(args,'profile',None),post_key=getattr(args,'post_key',None),
+                                    chrome_factory=partial(PreparationOnlyChrome, chrome_pid=args.chrome_pid))
             return result,0 if result['complete'] else 2
         if args.command == 'doctor':
             result = doctor(settings, chrome, directory, args.probe)
             return result, 0 if result['chrome_running'] and (not args.probe or result['transport_probe_ok']) else 2
         if args.command == 'bind':
             return {'binding': chrome.bind(args.profile, args.window, args.tab), 'publish_clicks': 0}, 0
+        if args.command == 'replace-closed-tab':
+            return {'binding': chrome.replace_closed_tab(args.profile, read_json(args.tabs)), 'publish_clicks': 0}, 0
         if args.command == 'inspect':
             snapshot = chrome.call(args.profile, {'op': 'snapshot'})
             path = directory / 'evidence' / (args.profile + '-inspection-' + str(time.time_ns()) + '.json')

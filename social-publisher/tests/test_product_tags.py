@@ -7,7 +7,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from common import Hold,atomic_json
 from settings import Settings
-from workflow import Workflow
+from workflow import Workflow, render
 
 
 class NativeReader:
@@ -38,6 +38,27 @@ class ProductTags(unittest.TestCase):
         atomic_json(self.directory/'evidence/job-one-product-tag.json',{'product_tag':{
             'job':'job-one','sha256':'a'*64,'name':'White relief','price_text':price,
             'persisted_editor_readback':True}})
+
+    def test_reopened_picker_uses_the_exact_title_and_price_already_displayed(self):
+        step = render(next(s for s in self.recipe['prepare'] if s['op'] == 'product_tag'), self.context)
+        exact = {'selector': '[role=option]', 'text': 'White relief £34.20'}
+        requests = []
+
+        def call(profile, request):
+            requests.append(request)
+            if request['op'] == 'exists':
+                locators = request['locator']
+                return {'exists': locators == step['panel'] or exact in locators}
+            return {'ok': True}
+
+        self.reader.call = call
+        workflow = Workflow(self.settings, self.reader, self.directory)
+        with patch.object(workflow, 'wait'), patch.object(workflow, 'wait_absent'):
+            workflow.product_tag('boldstone_instagram', self.context, step)
+        selections = [r for r in requests if r['op'] == 'click' and exact in r['locator']]
+        self.assertEqual(len(selections), 1)
+        self.assertFalse(any(r['op'] in {'click_photo_point', 'set_text'} for r in requests))
+        self.assertTrue(any(r['op'] == 'attest_product_tag' for r in requests))
     def test_different_product_price_is_rejected_before_native_navigation(self):
         self.proof('£44.20')
         with self.assertRaises(Hold) as result:
